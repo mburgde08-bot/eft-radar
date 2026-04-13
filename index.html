@@ -1,0 +1,43 @@
+// ─── PREDICT API ───────────────────────────────────────────────────────────────
+// This file runs on Vercel's servers (not in the user's browser).
+// It keeps the Anthropic API key secret and passes requests through to Claude.
+// The key is stored as an "environment variable" on Vercel — never in the code.
+
+export default async function handler(req, res) {
+
+  // Only allow POST requests (the app sends data to this endpoint)
+  if (req.method !== "POST") {
+    return res.status(405).json({ error: "Method not allowed" });
+  }
+
+  // Grab our secret key from Vercel's environment
+  const apiKey = process.env.ANTHROPIC_API_KEY;
+  if (!apiKey) {
+    return res.status(500).json({ error: "API key not configured on server." });
+  }
+
+  try {
+    const response = await fetch("https://api.anthropic.com/v1/messages", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "x-api-key": apiKey,
+        "anthropic-version": "2023-06-01"
+      },
+      body: JSON.stringify({
+        model: "claude-sonnet-4-6",
+        max_tokens: 1500,
+        ...req.body
+      })
+    });
+
+    const data = await response.json();
+
+    // Pass Claude's response back to the browser
+    return res.status(200).json(data);
+
+  } catch (err) {
+    console.error("Predict error:", err);
+    return res.status(500).json({ error: "Failed to reach Claude API." });
+  }
+}
